@@ -29,6 +29,22 @@ public sealed class HandleGeometryTests
         }
     }
     [TestMethod]
+    public void OverlapUsesTheVisibleFootprintAtEachZoom()
+    {
+        foreach (var zoom in new[] { .25f, 1f, 1.37f, 4f })
+        {
+            var canvasCorner = new ScreenshotBox(-10 / zoom, -10 / zoom, 10 / zoom, 10 / zoom);
+            var separate = new ScreenshotBox(6.01f / zoom, -5 / zoom, 10 / zoom, 10 / zoom);
+            var nearCorner = new ScreenshotBox(4.9f / zoom, 4.9f / zoom, 10 / zoom, 10 / zoom);
+            Assert.IsTrue(ScreenshotHandleGeometry.Overlaps(Vector2.Zero, canvasCorner, zoom, round: false));
+            Assert.IsTrue(ScreenshotHandleGeometry.Overlaps(Vector2.Zero, canvasCorner, zoom, round: true));
+            Assert.IsFalse(ScreenshotHandleGeometry.Overlaps(Vector2.Zero, separate, zoom, round: false));
+            Assert.IsFalse(ScreenshotHandleGeometry.Overlaps(Vector2.Zero, separate, zoom, round: true));
+            Assert.IsTrue(ScreenshotHandleGeometry.Overlaps(Vector2.Zero, nearCorner, zoom, round: false));
+            Assert.IsFalse(ScreenshotHandleGeometry.Overlaps(Vector2.Zero, nearCorner, zoom, round: true));
+        }
+    }
+    [TestMethod]
     public void GrabbingAnOutsideHalfDoesNotJumpAndDragUsesTheActualPointerDelta()
     {
         var box = new ScreenshotBox(0, 0, 400, 300); var handles = ScreenshotGeometry.Handles(box);

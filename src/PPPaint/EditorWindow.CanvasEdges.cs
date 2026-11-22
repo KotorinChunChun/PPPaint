@@ -35,6 +35,28 @@ public sealed partial class EditorWindow
             (CanvasRightGrip, ScreenshotCanvasHandle.Right), (CanvasBottomGrip, ScreenshotCanvasHandle.Bottom)
         ];
     }
+
+    private Rect CanvasGripBounds(FrameworkElement grip) =>
+        grip.TransformToVisual(PaintCanvas).TransformBounds(new Rect(0, 0, grip.ActualWidth, grip.ActualHeight));
+
+    private void UpdateCanvasGripVisibility(ScreenshotAnnotation[] selection)
+    {
+        var handles = SelectedObjectHandles(selection).ToArray();
+        foreach (var (element, _) in _canvasGrips)
+        {
+            // Keep the grip's layout slot so its geometric bounds stay available while hidden.
+            var opacity = handles.Length > 0 && OverlapsSelectedHandle(CanvasGripBounds(element), handles) ? 0 : 1;
+            if (element.Opacity != opacity) element.Opacity = opacity;
+        }
+    }
+
+    private bool OverlapsSelectedHandle(Rect bounds, IEnumerable<(Vector2 Center, bool Round)> handles)
+    {
+        var area = new ScreenshotBox((float)(bounds.X / _zoom), (float)(bounds.Y / _zoom),
+            (float)(bounds.Width / _zoom), (float)(bounds.Height / _zoom));
+        return handles.Any(handle => ScreenshotHandleGeometry.Overlaps(handle.Center, area, (float)_zoom, handle.Round));
+    }
+
     private void BeginCanvasCrop(ScreenshotCanvasHandle edge, PointerRoutedEventArgs e)
     {
         _canvasEdge = edge; _canvasWidth = _document.State.Frame.Width; _canvasHeight = _document.State.Frame.Height;

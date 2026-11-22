@@ -17,6 +17,12 @@ public static class ScreenshotHandleGeometry
         ValidateZoom(zoom);
         return round ? Vector2.DistanceSquared(point, center) <= MathF.Pow(RoundRadius / zoom, 2) : Square(center, zoom).Contains(point);
     }
+    public static bool Overlaps(Vector2 center, ScreenshotBox area, float zoom, bool round)
+    {
+        if (!round) return Square(center, zoom).Intersects(area);
+        var closest = Vector2.Clamp(center, new(area.X, area.Y), new(area.Right, area.Bottom));
+        return Contains(center, closest, zoom, true);
+    }
     public static int Hit(IReadOnlyList<Vector2> centers, Vector2 point, float zoom, bool round = false)
     {
         ValidateZoom(zoom); var best = -1; var distance = float.PositiveInfinity;

@@ -47,8 +47,9 @@ public sealed partial class EditorWindow
         if (new Rect(0, 0, PaintCanvas.ActualWidth, PaintCanvas.ActualHeight).Contains(position)) return null;
         foreach (var (element, handle) in _canvasGrips)
         {
-            var bounds = element.TransformToVisual(PaintCanvas).TransformBounds(new Rect(0, 0, element.ActualWidth, element.ActualHeight));
-            if (bounds.Contains(position)) return handle;
+            var bounds = CanvasGripBounds(element);
+            if (bounds.Contains(position) && (_selectedIds.Count == 0 || !OverlapsSelectedHandle(bounds, SelectedObjectHandles(SelectedObjects))))
+                return handle;
         }
         return null;
     }

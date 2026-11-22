@@ -13,9 +13,10 @@ public sealed partial class EditorWindow
 {
     private void DrawSelection(CanvasDrawingSession ds)
     {
+        ScreenshotAnnotation[] objects = _selectedIds.Count == 0 ? [] : SelectedObjects.Select(a => _previews.GetValueOrDefault(a.Id, a)).ToArray();
+        UpdateCanvasGripVisibility(objects);
         DrawObjectGuides(ds);
         if (_tool == ScreenshotTool.Eraser) return;
-        var objects = SelectedObjects.Select(a => _previews.GetValueOrDefault(a.Id, a)).ToArray();
         if (_region is { } region) DrawSelectionBox(ds, region, true, _tool == ScreenshotTool.Region && !_pickingColor);
         if (objects.Length > 1)
         {
@@ -27,6 +28,22 @@ public sealed partial class EditorWindow
             DrawObjectHandles(ds, objects[0], ObjectHandlesEnabled);
         }
         if (_draft is { Tool: not (ScreenshotTool.Eraser or ScreenshotTool.Pen) } draft) DrawSelectionBox(ds, draft.Bounds, false, false);
+    }
+    private IEnumerable<(Vector2 Center, bool Round)> SelectedObjectHandles(ScreenshotAnnotation[] objects)
+    {
+        if (!ObjectHandlesEnabled || objects.Length == 0) yield break;
+        var single = objects.Length == 1 ? objects[0] : null;
+        if (single is not null && HasEndpointHandles(single))
+        {
+            foreach (var point in single.Points) yield return (point, true);
+        }
+        else if (_region is null)
+        {
+            foreach (var point in ScreenshotGeometry.Handles(ObjectSelectionBounds(objects))) yield return (point, false);
+        }
+        if (single?.Tool == ScreenshotTool.Callout)
+            foreach (var point in ScreenshotCalloutGeometry.Points(single))
+                if (single.VisibleAt(point)) yield return (point, true);
     }
     private void DrawObjectGuides(CanvasDrawingSession ds)
     {
