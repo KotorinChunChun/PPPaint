@@ -64,9 +64,19 @@ public sealed partial class EditorWindow
         else if (e.Key == VirtualKey.Delete) { e.Handled = true; Delete_Click(sender, new()); }
         else if (e.Key == VirtualKey.Escape)
         {
-            var cancelingDrag = _pointerId is not null; CancelGesture();
-            if (!cancelingDrag) { _region = null; _selectedIds.Clear(); SetCurrentTool(ScreenshotTool.Select); }
-            ShowSelectedOptions(); Refresh(); e.Handled = true;
+            var cancelingDrag = _pointerId is not null;
+            CancelGesture();
+            if (cancelingDrag)
+            {
+                ShowSelectedOptions();
+                Refresh();
+            }
+            else
+            {
+                SetCurrentTool(ScreenshotTool.Select);
+                ClearCanvasSelection();
+            }
+            e.Handled = true;
         }
     }
     private void Root_KeyUp(object sender, KeyRoutedEventArgs e)

@@ -100,6 +100,7 @@ public sealed partial class EditorWindow
         }
         _hasImage = true; _region = null; SetCurrentTool(ScreenshotTool.Select); SetSelection(ids);
         if (before.Width != _document.State.Frame.Width || before.Height != _document.State.Frame.Height) FitImage();
+        InteractionCanvas.Focus(FocusState.Programmatic);
     }
     private void InsertRaster(ScreenshotFrame frame, Vector2? position, string name)
     {

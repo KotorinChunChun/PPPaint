@@ -5,6 +5,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using PPPaint.Core;
 using PPPaint.Imaging;
@@ -33,7 +34,8 @@ public sealed partial class EditorWindow : Window
         _savedState = frame is null ? _document.State : null;
         _hasImage = frame is not null;
         InitializeComponent();
-        ObjectList.AddHandler(UIElement.RightTappedEvent, new Microsoft.UI.Xaml.Input.RightTappedEventHandler(ObjectList_RightTapped), true);
+        ObjectList.AddHandler(UIElement.RightTappedEvent, new RightTappedEventHandler(ObjectList_RightTapped), true);
+        Viewport.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(Viewport_Pressed), true);
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1280, 900));
         if (AppWindow.Presenter is OverlappedPresenter presenter) presenter.PreferredMinimumWidth = 920;
         BuildTools(); InitializeCommandKeys(); InitializeCanvasEdges(); LoadPreferences(); InitializeClipboard(); Refresh();

@@ -105,7 +105,7 @@
             </Grid>
             </StackPanel>
         </Border>
-        <ScrollViewer x:Name="Viewport" Grid.Row="3" Background="#FFE4E7EC" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled" VerticalScrollMode="Enabled" ZoomMode="Disabled" SizeChanged="Viewport_SizeChanged" PointerWheelChanged="Canvas_Wheel" PointerPressed="Viewport_Pressed">
+        <ScrollViewer x:Name="Viewport" Grid.Row="3" Background="#FFE4E7EC" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Enabled" VerticalScrollMode="Enabled" ZoomMode="Disabled" SizeChanged="Viewport_SizeChanged" PointerWheelChanged="Canvas_Wheel">
             <Grid Margin="12" HorizontalAlignment="Center" VerticalAlignment="Center" UseLayoutRounding="True">
                 <Grid.Resources>
                     <Style x:Key="CanvasGrip" TargetType="Border">
