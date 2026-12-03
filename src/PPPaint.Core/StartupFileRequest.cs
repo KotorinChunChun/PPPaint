@@ -100,7 +100,7 @@ public static class StartupFileRequest
             return false;
         }
 
-        if (!DocumentFileFormats.IsImage(fullPath))
+        if (!DocumentFileFormats.IsImage(fullPath) && !ScreenshotProject.IsProject(fullPath))
         {
             fullPath = string.Empty;
             return false;

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Numerics;
+using System.Text.Json.Serialization;
 
 namespace PPPaint.Core;
 
@@ -111,7 +112,7 @@ public sealed class ScreenshotFrame
 public sealed record ScreenshotAnnotation(
     string Id, ScreenshotTool Tool, ScreenshotBox Bounds, Rgba32 Color, float Width = 3, float FontSize = 24,
     string Text = "", ImmutableArray<Vector2> Points = default, float Rotation = 0,
-    ScreenshotFrame? Raster = null, bool MirrorX = false, bool MirrorY = false, float BlurRadius = 8,
+    [property: JsonIgnore] ScreenshotFrame? Raster = null, bool MirrorX = false, bool MirrorY = false, float BlurRadius = 8,
     Vector2? CalloutTip = null, int MosaicSize = 12, float Opacity = 1,
     ScreenshotBox? ClipBounds = null, ImmutableArray<ScreenshotBox> Cutouts = default,
     ScreenshotBox? SamplingBounds = null, Rgba32? EraserBackground = null, bool ReplacePixels = false,
@@ -222,6 +223,7 @@ public sealed class ScreenshotDocument
     public bool CanUndo => _undo.Count != 0;
     public bool CanRedo => _redo.Count != 0;
     public ScreenshotDocument(ScreenshotFrame frame) => State = new(frame, [], Background: Rgba32.White);
+    internal ScreenshotDocument(ScreenshotState state) => State = state;
     public static ScreenshotDocument FromImage(ScreenshotFrame image, string name = "画像")
     {
         var doc = new ScreenshotDocument(ScreenshotFrame.Transparent(image.Width, image.Height));

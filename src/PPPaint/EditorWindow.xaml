@@ -19,6 +19,8 @@
                             <MenuFlyoutItem x:Name="NewMenuItem" Text="新規" Click="New_Click" AutomationProperties.AutomationId="NewMenuItem"/>
                             <MenuFlyoutItem x:Name="OpenMenuItem" Text="開く" Click="Open_Click" AutomationProperties.AutomationId="OpenMenuItem"/>
                             <MenuFlyoutItem x:Name="SaveAsMenuItem" Text="名前を付けて保存" Click="SaveAs_Click" AutomationProperties.AutomationId="SaveAsMenuItem"/>
+                            <MenuFlyoutItem Text="作業ファイルを保存" Click="SaveProject_Click" AutomationProperties.AutomationId="SaveProjectMenuItem"/>
+                            <MenuFlyoutItem Text="共有用PNGを書き出す" Click="ExportSharePng_Click" AutomationProperties.AutomationId="ExportSharePngMenuItem"/>
                         </MenuFlyout></Button.Flyout></Button>
                         <Button x:Name="SaveButton" Content="保存" Click="Save_Click" AutomationProperties.AutomationId="SaveButton"/>
                     </StackPanel>
@@ -47,6 +49,12 @@
                     <ToggleButton x:Name="ObjectPanelButton" Content="オブジェクト" Click="ObjectPanel_Click" AutomationProperties.AutomationId="ObjectPanelButton" ToolTipService.ToolTip="オブジェクト一覧を表示・非表示"/>
                     <Button x:Name="MoreButton" Content="その他▼" AutomationProperties.AutomationId="MoreButton"><Button.Flyout><MenuFlyout>
                         <MenuFlyoutItem x:Name="OpenBackupMenuItem" Text="保存前の画像を開く" Click="OpenBackup_Click" IsEnabled="False" AutomationProperties.AutomationId="OpenBackupMenuItem"/>
+                        <MenuFlyoutItem Text="画像全体をコピー" Click="CopyWholeImage_Click" AutomationProperties.AutomationId="CopyWholeImageMenuItem" ToolTipService.ToolTip="画像全体をコピー (Ctrl+Shift+C)"/>
+                        <MenuFlyoutSubItem Text="注釈スタイル" AutomationProperties.AutomationId="AnnotationStylesMenu">
+                            <MenuFlyoutItem Text="登録…" Click="SaveAnnotationStyle_Click" AutomationProperties.AutomationId="SaveAnnotationStyleMenuItem"/>
+                            <MenuFlyoutItem Text="適用…" Click="ApplyAnnotationStyle_Click" AutomationProperties.AutomationId="ApplyAnnotationStyleMenuItem"/>
+                            <MenuFlyoutItem Text="削除…" Click="DeleteAnnotationStyle_Click" AutomationProperties.AutomationId="DeleteAnnotationStyleMenuItem"/>
+                        </MenuFlyoutSubItem>
                         <MenuFlyoutItem Text="キャンバス全体を選択" Click="SelectAll_Click" AutomationProperties.AutomationId="SelectAllMenuItem" ToolTipService.ToolTip="キャンバス全体を範囲選択 (Ctrl+A)"/>
                         <MenuFlyoutItem Text="画像を重ねる" Click="InsertImage_Click"/>
                         <MenuFlyoutItem x:Name="MergeSelectionMenuItem" Text="選択を画像に統合" Click="MergeSelection_Click" IsEnabled="False" AutomationProperties.AutomationId="MergeSelectionMenuItem"/>

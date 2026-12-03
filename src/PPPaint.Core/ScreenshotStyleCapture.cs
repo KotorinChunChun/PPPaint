@@ -26,6 +26,17 @@ public static class ScreenshotStyleCapture
     public static Rgba32 DisplayColor(Rgba32 drawingColor, IReadOnlyList<ScreenshotAnnotation> selection) =>
         selection.Count == 1 && UsesColor(selection[0].Tool) ? selection[0].Color : drawingColor;
 
+    public static ScreenshotCapturedStyle? ReadDefaults(ScreenshotTool tool, Rgba32 color, ScreenshotToolPreferences preferences)
+    {
+        var defaults = preferences.Get(tool);
+        var numbers = Enum.GetValues<ScreenshotStyleProperty>()
+            .Where(property => ScreenshotStyleEditing.Supports(tool, property)).ToDictionary(property => property, defaults.Get);
+        var drawingColor = UsesColor(tool) ? color with { A = 255 } : (Rgba32?)null;
+        if (numbers.Count == 0 && drawingColor is null) return null;
+        return new(tool, drawingColor, new ReadOnlyDictionary<ScreenshotStyleProperty, double>(numbers),
+            ScreenshotShapeStyle.Supports(tool) ? preferences.GetShape(tool) : null);
+    }
+
     public static ScreenshotCapturedStyle? Read(IReadOnlyList<ScreenshotAnnotation> selection)
     {
         if (!CanCapture(selection)) return null;

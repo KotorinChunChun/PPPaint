@@ -209,15 +209,21 @@ public sealed partial class EditorWindow
     });
     private sealed record FileEntry(string Path, string Label, bool IsFolder);
     private string? _lastFolder;
-    private async Task<string?> PickPathAsync(bool save, string? title = null)
+    private async Task<string?> PickPathAsync(bool save, string? title = null, string? requiredExtension = null, bool newFileOnly = false, bool allowProjects = false)
     {
+        bool Accepts(string path) => requiredExtension is not null
+            ? Path.GetExtension(path).Equals(requiredExtension, StringComparison.OrdinalIgnoreCase)
+            : save ? IsOutputImage(path) : IsImage(path) || allowProjects && ScreenshotProject.IsProject(path);
         var directory = _lastFolder ?? (_savePath is not null ? Path.GetDirectoryName(_savePath) : null) ?? Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
         if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory)) directory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var folder = new TextBox { Text = directory, FontSize = 16 };
         AutomationProperties.SetName(folder, "フォルダー");
         AutomationProperties.SetAutomationId(folder, "DialogFolder"); DialogField(folder, "フォルダー", "L");
-        var extension = _sourceName is not null && IsOutputImage(_sourceName) ? Path.GetExtension(_sourceName) : ".png";
-        var name = new TextBox { Text = save ? Path.GetFileNameWithoutExtension(_sourceName ?? "スクリーンショット") + extension : "", PlaceholderText = save ? "PNG/JPEGファイル名" : "画像ファイル名", FontSize = 16 };
+        var extension = requiredExtension ?? (_sourceName is not null && IsOutputImage(_sourceName) ? Path.GetExtension(_sourceName) : ".png");
+        var suffix = newFileOnly ? "-共有" : "";
+        var placeholder = requiredExtension is not null ? requiredExtension + " ファイル名"
+            : save ? "PNG/JPEGファイル名" : allowProjects ? "画像・作業ファイル名" : "画像ファイル名";
+        var name = new TextBox { Text = save ? Path.GetFileNameWithoutExtension(_sourceName ?? "スクリーンショット") + suffix + extension : "", PlaceholderText = placeholder, FontSize = 16 };
         AutomationProperties.SetName(name, "ファイル名");
         AutomationProperties.SetAutomationId(name, "DialogFileName"); DialogField(name, "ファイル名", "N");
         var error = new TextBlock { FontSize = 16, TextWrapping = TextWrapping.Wrap };
@@ -243,7 +249,7 @@ public sealed partial class EditorWindow
             {
                 path = Path.GetFullPath(path);
                 var directories = Directory.EnumerateDirectories(path).OrderBy(p => p, StringComparer.CurrentCultureIgnoreCase).Take(1000).Select(p => new FileEntry(p, "▸ " + Path.GetFileName(p), true));
-                var files = Directory.EnumerateFiles(path).Where(p => save ? IsOutputImage(p) : IsImage(p)).OrderBy(p => p, StringComparer.CurrentCultureIgnoreCase).Take(2000).Select(p => new FileEntry(p, Path.GetFileName(p), false));
+                var files = Directory.EnumerateFiles(path).Where(Accepts).OrderBy(p => p, StringComparer.CurrentCultureIgnoreCase).Take(2000).Select(p => new FileEntry(p, Path.GetFileName(p), false));
                 var entries = directories.Concat(files).ToArray();
                 UpdateFields(() =>
                 {
@@ -278,10 +284,12 @@ public sealed partial class EditorWindow
                 if (save)
                 {
                     if (string.IsNullOrEmpty(Path.GetExtension(path))) path += extension;
-                    if (!IsOutputImage(path)) throw new ArgumentException("PNG（.png）またはJPEG（.jpg/.jpeg）を指定してください。");
+                    if (!Accepts(path)) throw new ArgumentException(requiredExtension is null ? "PNG（.png）またはJPEG（.jpg/.jpeg）を指定してください。" : $"拡張子は {requiredExtension} を指定してください。");
                     if (!Directory.Exists(Path.GetDirectoryName(path))) throw new DirectoryNotFoundException("保存先フォルダーがありません。");
+                    if (newFileOnly && File.Exists(path)) throw new IOException("同名のファイルがあります。新しい名前を指定してください。");
                 }
-                else if (!File.Exists(path) || !IsImage(path)) throw new FileNotFoundException("画像ファイルを選択してください。");
+                else if (!File.Exists(path) || !Accepts(path))
+                    throw new FileNotFoundException(allowProjects ? "画像または作業ファイルを選択してください。" : "画像ファイルを選択してください。");
                 _lastFolder = Path.GetDirectoryName(path); chosen = path; return true;
             }
             catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException) { error.Text = ex.Message; name.Focus(FocusState.Programmatic); return false; }

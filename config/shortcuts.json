@@ -11,14 +11,14 @@
     {
       "keys": "Ctrl+O",
       "id": "editor-2",
-      "description": "画像を別ウィンドウで開く",
+      "description": "画像または作業ファイルを開く",
       "scope": "application",
       "configurable": false
     },
     {
       "keys": "Ctrl+S",
       "id": "editor-3",
-      "description": "PNG/JPEG保存",
+      "description": "画像または編集中の作業ファイルを保存",
       "scope": "application",
       "configurable": false
     },
@@ -40,6 +40,13 @@
       "keys": "Ctrl+C",
       "id": "editor-7",
       "description": "図形選択のみなら選択対象の外周矩形をコピー。矩形範囲あり・無選択ならキャンバス全体をコピー",
+      "scope": "application",
+      "configurable": false
+    },
+    {
+      "keys": "Ctrl+Shift+C",
+      "id": "editor-copy-whole-image",
+      "description": "選択にかかわらず画像全体を合成してコピー",
       "scope": "application",
       "configurable": false
     },

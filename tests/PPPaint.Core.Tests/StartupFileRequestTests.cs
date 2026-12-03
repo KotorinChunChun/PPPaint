@@ -33,14 +33,19 @@ public sealed class StartupFileRequestTests
     }
 
     [TestMethod]
-    [DataRow("drawing.pppaint")]
     [DataRow("drawing.chunpaint")]
     public void FindSupportedPath_RejectsRetiredProjectFormats(string fileName)
     {
-        // The editor opens images only; accepting a project file would end in a load error.
         Assert.IsNull(StartupFileRequest.FindSupportedPath(["PPPaint.exe", Path.Combine("samples", fileName)]));
         var request = $"pppaint://open?path={Uri.EscapeDataString(Path.GetFullPath(fileName))}";
         Assert.IsFalse(StartupFileRequest.TryGetProtocolPath(request, out _));
+    }
+
+    [TestMethod]
+    public void FindSupportedPath_AcceptsCurrentProjectFile()
+    {
+        var path = Path.Combine("samples", "図解.pppaint");
+        Assert.AreEqual(Path.GetFullPath(path), StartupFileRequest.FindSupportedPath(["PPPaint.exe", path]));
     }
 
     [TestMethod]

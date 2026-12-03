@@ -40,17 +40,31 @@ public sealed partial class EditorWindow
     private async Task<ScreenshotFrame> ReadImageAsync(string path) => (await ReadImageSourceAsync(path)).Frame;
     private async Task OpenPathAsync(string path)
     {
-        var source = await ReadImageSourceAsync(path); var frame = source.Frame;
-        var window = !_hasImage && !Dirty ? this : App.Instance.CreateWindow(frame);
-        window._document = ScreenshotDocument.FromImage(frame, Path.GetFileName(path)); window._savedState = window._document.State; window._hasImage = true;
-        window._sourceName = Path.GetFileName(path); window._savePath = IsOutputImage(path) ? Path.GetFullPath(path) : null;
-        window._sourceRevision = source.Revision; window._backupPath = null;
-        window._selectedIds.Clear(); window._region = null; window._savedByThisWindow = false; window.ShowSelectedOptions(); window.Refresh(); window.FitImage();
+        var project = ScreenshotProject.IsProject(path);
+        ScreenshotDocument document;
+        ScreenshotFileRevision revision;
+        if (project)
+        {
+            var input = await ScreenshotFileIO.ReadAsync(path);
+            document = await Task.Run(() => ScreenshotProject.Open(input.Bytes));
+            revision = input.Revision;
+        }
+        else
+        {
+            var source = await ReadImageSourceAsync(path);
+            document = ScreenshotDocument.FromImage(source.Frame, Path.GetFileName(path));
+            revision = source.Revision;
+        }
+        var window = !_hasImage && !Dirty ? this : App.Instance.CreateWindow();
+        window._document = document; window._savedState = document.State; window._hasImage = true;
+        window._sourceName = Path.GetFileName(path); window._savePath = project || IsOutputImage(path) ? Path.GetFullPath(path) : null;
+        window._sourceRevision = revision; window._backupPath = null; window._savedByThisWindow = false;
+        window.ClearCanvasSelection(); window.FitImage();
     }
     private async void Open_Click(object sender, RoutedEventArgs e) => await RunAsync(OpenImageAsync);
     private async Task OpenImageAsync()
     {
-        var path = await PickPathAsync(false);
+        var path = await PickPathAsync(false, "画像・作業ファイルを開く", allowProjects: true);
         if (path is not null) await OpenPathAsync(path);
     }
     private async void Paste_Click(object sender, RoutedEventArgs e) => await RunAsync(PasteImageAsync);
@@ -126,7 +140,7 @@ public sealed partial class EditorWindow
         await PublishClipboardAsync(transfer);
         StatusText.Text = $"{transfer.Scene.Frame.Width} × {transfer.Scene.Frame.Height} pxをコピーしました。";
     }
-    private async Task PublishClipboardAsync(ScreenshotTransfer transfer, Rgba32? externalBackground = null)
+    private async Task PublishClipboardAsync(ScreenshotTransfer transfer, Rgba32? externalBackground = null, bool keepObjects = true)
     {
         var scene = externalBackground is { } background ? transfer.Scene with { Background = background } : transfer.Scene;
         using var target = ScreenshotRenderer.Render(PaintCanvas, scene);
@@ -134,7 +148,7 @@ public sealed partial class EditorWindow
         await Win2DImageCodec.SaveAsync(target, stream, DocumentFileFormat.Png);
         stream.Seek(0); var data = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
         data.SetBitmap(RandomAccessStreamReference.CreateFromStream(stream)); Clipboard.SetContent(data); Clipboard.Flush();
-        _objectClipboard = new(transfer, GetClipboardSequenceNumber());
+        _objectClipboard = keepObjects ? new(transfer, GetClipboardSequenceNumber()) : null;
         RefreshClipboardAvailability();
     }
     private async void Cut_Click(object sender, RoutedEventArgs e) => await RunAsync(CutImageAsync);
@@ -156,10 +170,15 @@ public sealed partial class EditorWindow
     }
     private async void Save_Click(object sender, RoutedEventArgs e) => await RunAsync(async () => await SaveImageAsync());
     private async void SaveAs_Click(object sender, RoutedEventArgs e) => await RunAsync(async () => await SaveImageAsync(true));
+    private async void SaveProject_Click(object sender, RoutedEventArgs e) => await RunAsync(async () => await SaveImageAsync(saveProject: true));
     private async void OpenBackup_Click(object sender, RoutedEventArgs e) => await RunAsync(async () => { if (_backupPath is { } backup) await OpenPathAsync(backup); });
-    private async Task<bool> SaveImageAsync(bool saveAs = false, string? blockedPath = null)
+    private async Task<bool> SaveImageAsync(bool saveAs = false, string? blockedPath = null, bool saveProject = false)
     {
-        var path = saveAs ? await PickPathAsync(true) : _savePath ?? await PickPathAsync(true);
+        var hasProjectPath = _savePath is not null && ScreenshotProject.IsProject(_savePath);
+        var project = saveProject || hasProjectPath;
+        var path = saveAs || project != hasProjectPath || _savePath is null
+            ? await PickPathAsync(true, project ? "作業ファイルを保存" : null, project ? ScreenshotProject.Extension : null)
+            : _savePath;
         if (path is null) return false;
         path = Path.GetFullPath(path);
         if (blockedPath is not null && string.Equals(path, blockedPath, StringComparison.OrdinalIgnoreCase))
@@ -170,22 +189,29 @@ public sealed partial class EditorWindow
         {
             if (await ScreenshotFileIO.RevisionAsync(path) != expected) throw new ScreenshotSaveConflictException();
             if (expected.Exists && (!_savedByThisWindow || !sameFile))
-                if (await AskAsync("画像保存", $"「{Path.GetFileName(path)}」を上書きしますか？保存前の画像はバックアップします。", "上書き") != ContentDialogResult.Primary) return false;
+                if (await AskAsync("ファイルの保存", $"「{Path.GetFileName(path)}」を上書きしますか？保存前のファイルはバックアップします。", "上書き") != ContentDialogResult.Primary) return false;
             var state = _document.CaptureForSave();
-            using var target = ScreenshotRenderer.Render(PaintCanvas, state);
-            var format = Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase) ? DocumentFileFormat.Png : DocumentFileFormat.Jpeg;
-            using var stream = new InMemoryRandomAccessStream(); await Win2DImageCodec.SaveAsync(target, stream, format);
-            using var encoded = new MemoryStream(); stream.Seek(0); await stream.AsStreamForRead().CopyToAsync(encoded);
-            var saved = await ScreenshotFileIO.WriteAsync(path, encoded.ToArray(), expected);
+            var encoded = project ? await Task.Run(() => ScreenshotProject.Save(state)) : await EncodeImageAsync(state, path);
+            var saved = await ScreenshotFileIO.WriteAsync(path, encoded, expected);
             _savePath = path; _sourceName = Path.GetFileName(path); _savedByThisWindow = true; _savedState = state; _sourceRevision = saved.Revision; _backupPath = saved.BackupPath;
-            StatusText.Text = saved.BackupPath is null ? "画像を保存しました。" : "保存しました。保存前の画像は「その他」から開けます。";
+            StatusText.Text = saved.BackupPath is null ? project ? "作業ファイルを保存しました。" : "画像を保存しました。" : "保存しました。保存前のファイルは「その他」から開けます。";
             ToolTipService.SetToolTip(StatusText, saved.BackupPath ?? path); Refresh(); return true;
         }
         catch (ScreenshotSaveConflictException)
         {
-            if (await AskAsync("元の画像が変更されています", "元のファイルは上書きできません。編集結果を別名で保存しますか？", "別名保存") != ContentDialogResult.Primary) return false;
-            return await SaveImageAsync(true, path);
+            if (await AskAsync("元のファイルが変更されています", "元のファイルは上書きできません。編集結果を別名で保存しますか？", "別名保存") != ContentDialogResult.Primary) return false;
+            return await SaveImageAsync(true, path, project);
         }
+    }
+    private async Task<ReadOnlyMemory<byte>> EncodeImageAsync(ScreenshotState state, string path)
+    {
+        using var target = ScreenshotRenderer.Render(PaintCanvas, state);
+        var format = Path.GetExtension(path).Equals(".png", StringComparison.OrdinalIgnoreCase) ? DocumentFileFormat.Png : DocumentFileFormat.Jpeg;
+        using var stream = new InMemoryRandomAccessStream(); await Win2DImageCodec.SaveAsync(target, stream, format);
+        DocumentFileFormats.ValidateInputSize((long)stream.Size);
+        var bytes = new byte[checked((int)stream.Size)];
+        stream.Seek(0); using var encoded = stream.AsStreamForRead(); await encoded.ReadExactlyAsync(bytes);
+        return bytes;
     }
     private void Root_DragOver(object sender, DragEventArgs e)
     {
@@ -206,9 +232,13 @@ public sealed partial class EditorWindow
                         InsertRaster(await ReadBitmapAsync(await e.DataView.GetBitmapAsync()), position, "ドロップ画像");
                     return;
                 }
-                var files = (await e.DataView.GetStorageItemsAsync()).OfType<StorageFile>().Where(f => IsImage(f.Path)).ToArray();
-                if (files.Length == 0) { await MessageAsync("画像を開く", "対応する画像ファイルがありません。"); return; }
-                foreach (var file in files) { InsertRaster(await ReadImageAsync(file.Path), position, file.Name); position += new Vector2(20, 20); }
+                var files = (await e.DataView.GetStorageItemsAsync()).OfType<StorageFile>().Where(f => IsImage(f.Path) || ScreenshotProject.IsProject(f.Path)).ToArray();
+                if (files.Length == 0) { await MessageAsync("ファイルを開く", "対応する画像または作業ファイルがありません。"); return; }
+                foreach (var file in files)
+                {
+                    if (ScreenshotProject.IsProject(file.Path)) await OpenPathAsync(file.Path);
+                    else { InsertRaster(await ReadImageAsync(file.Path), position, file.Name); position += new Vector2(20, 20); }
+                }
             });
         }
         finally { deferral.Complete(); }

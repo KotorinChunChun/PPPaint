@@ -70,6 +70,10 @@ public sealed partial class EditorWindow
     private void AdoptStyle_Click(object sender, RoutedEventArgs e)
     {
         if (_busy || _dialogOpen || _pointerId is not null || ScreenshotStyleCapture.Read(SelectedObjects) is not { } style) return;
+        ApplyDrawingStyle(style);
+    }
+    private void ApplyDrawingStyle(ScreenshotCapturedStyle style)
+    {
         foreach (var number in style.Numbers) RememberDrawingNumber(style.Tool, number.Key, number.Value);
         if (style.Shape is { } shape) { _toolPreferences.SetShape(style.Tool, shape); _shapePreferenceChanges[style.Tool] = shape; }
         if (style.Color is { } color) { _toolPreferences.Color = ColorHex(color); _drawingColor = color; }

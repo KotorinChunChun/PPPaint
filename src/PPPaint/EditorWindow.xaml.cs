@@ -25,7 +25,8 @@ public sealed partial class EditorWindow : Window
     private double _zoom = 1;
     private readonly List<ToggleButton> _toolButtons = [];
     private readonly TaskCompletionSource _canvasReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    internal bool Dirty => !ScreenshotEditing.SameImage(_savedState, _document.State);
+    internal bool Dirty => !ScreenshotEditing.SameImage(_savedState, _document.State)
+        || _savePath is not null && ScreenshotProject.IsProject(_savePath) && _savedState?.NextNumber != _document.State.NextNumber;
 
     internal EditorWindow(ScreenshotFrame? frame = null)
     {
