@@ -34,6 +34,27 @@ public sealed partial class EditorWindow
             menu.Items.Add(new MenuFlyoutSeparator());
             Choice("塗りつぶし", "Fill", current with { Filled = !current.Filled }, current.Number != ScreenshotNumberStyle.Plain);
             ((ToggleMenuFlyoutItem)menu.Items[^1]).IsChecked = current.Filled;
+            menu.Items.Add(new MenuFlyoutSeparator());
+            var renumber = new MenuFlyoutItem
+            {
+                Text = "連番に振り直す",
+                FontSize = 16,
+                IsEnabled = ScreenshotRenumber.Changes(_document.State, _selectedIds).Length > 0
+            };
+            AutomationProperties.SetAutomationId(renumber, "RenumberSelection");
+            const string help = "選択した番号を数字の小さい順に1から振り直します。未選択の番号は飛ばします。";
+            AutomationProperties.SetHelpText(renumber, help);
+            ToolTipService.SetToolTip(renumber, help);
+            renumber.Click += (_, _) =>
+            {
+                var changes = ScreenshotRenumber.Changes(_document.State, _selectedIds);
+                if (changes.Length == 0) return;
+                _document.ReplaceMany(changes);
+                ShowSelectedOptions();
+                Refresh();
+                StatusText.Text = $"{changes.Length}個の番号を変更しました。";
+            };
+            menu.Items.Add(renumber);
         }
         else
         {
