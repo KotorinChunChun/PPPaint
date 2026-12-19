@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Numerics;
 using System.Runtime.InteropServices;
+using Microsoft.Graphics.Canvas;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using PPPaint.Core;
@@ -133,6 +134,13 @@ public sealed partial class EditorWindow
         var path = await PickPathAsync(false, "画像を重ねる"); if (path is not null) InsertRaster(await ReadImageAsync(path), null, Path.GetFileName(path));
     });
     private async void Copy_Click(object sender, RoutedEventArgs e) => await RunAsync(CopyImageAsync);
+    private async void CopyRegion_Click(object sender, RoutedEventArgs e) => await RunAsync(async () =>
+    {
+        if (_region is null || CropArea is not { } area) return;
+        using var bitmap = ScreenshotRenderer.RenderRegion(PaintCanvas, _document.State, area);
+        await PublishBitmapAsync(bitmap, null);
+        StatusText.Text = $"選択範囲（{area.Width} × {area.Height} px）をコピーしました。";
+    });
     private async Task CopyImageAsync()
     {
         var state = _document.State;
@@ -144,11 +152,15 @@ public sealed partial class EditorWindow
     {
         var scene = externalBackground is { } background ? transfer.Scene with { Background = background } : transfer.Scene;
         using var target = ScreenshotRenderer.Render(PaintCanvas, scene);
+        await PublishBitmapAsync(target, keepObjects ? transfer : null);
+    }
+    private async Task PublishBitmapAsync(CanvasBitmap target, ScreenshotTransfer? objects)
+    {
         using var stream = new InMemoryRandomAccessStream();
         await Win2DImageCodec.SaveAsync(target, stream, DocumentFileFormat.Png);
         stream.Seek(0); var data = new DataPackage { RequestedOperation = DataPackageOperation.Copy };
         data.SetBitmap(RandomAccessStreamReference.CreateFromStream(stream)); Clipboard.SetContent(data); Clipboard.Flush();
-        _objectClipboard = keepObjects ? new(transfer, GetClipboardSequenceNumber()) : null;
+        _objectClipboard = objects is null ? null : new(objects, GetClipboardSequenceNumber());
         RefreshClipboardAvailability();
     }
     private async void Cut_Click(object sender, RoutedEventArgs e) => await RunAsync(CutImageAsync);

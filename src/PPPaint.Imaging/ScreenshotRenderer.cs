@@ -21,6 +21,15 @@ public static class ScreenshotRenderer
     public static CanvasRenderTarget Render(ICanvasResourceCreator device, ScreenshotState state, ScreenshotRenderCache? sharedCache = null)
         => RenderScene(device, state, state.Frame.Width, state.Frame.Height, Vector2.Zero, sharedCache);
 
+    public static CanvasBitmap RenderRegion(ICanvasResourceCreator device, ScreenshotState state, PixelRect area)
+    {
+        // 範囲外の画素も参照するぼかしなどを適用した後で切り出す。
+        using var image = Render(device, state);
+        var pixels = image.GetPixelBytes(area.X, area.Y, area.Width, area.Height);
+        return CanvasBitmap.CreateFromBytes(device, pixels, area.Width, area.Height,
+            DirectXPixelFormat.B8G8R8A8UIntNormalized, 96, CanvasAlphaMode.Premultiplied);
+    }
+
     public static void DrawCanvasImage(CanvasDrawingSession ds, CanvasBitmap image)
     {
         var bounds = new Rect(0, 0, image.Size.Width, image.Size.Height);

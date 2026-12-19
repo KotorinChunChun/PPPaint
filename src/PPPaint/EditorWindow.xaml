@@ -26,7 +26,15 @@
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="4">
                         <Button x:Name="CutButton" Content="切り取り" Click="Cut_Click" AutomationProperties.AutomationId="CutButton"/>
-                        <Button x:Name="CopyButton" Content="コピー" Click="Copy_Click" AutomationProperties.AutomationId="CopyButton"/>
+                        <StackPanel Orientation="Horizontal" Spacing="0">
+                            <Button x:Name="CopyButton" Content="コピー" Click="Copy_Click" AutomationProperties.AutomationId="CopyButton"/>
+                            <Button Content="▼" Padding="6,5" MinWidth="28" AutomationProperties.Name="コピー方法" ToolTipService.ToolTip="コピー方法">
+                                <Button.Flyout><MenuFlyout>
+                                    <MenuFlyoutItem x:Name="CopyRegionMenuItem" Text="選択範囲をコピー" IsEnabled="False" Click="CopyRegion_Click" AutomationProperties.AutomationId="CopyRegionMenuItem"/>
+                                    <MenuFlyoutItem Text="画像全体をコピー" Click="CopyWholeImage_Click"/>
+                                </MenuFlyout></Button.Flyout>
+                            </Button>
+                        </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="0">
                             <Button x:Name="PasteButton" Content="貼り付け" Click="Paste_Click" AutomationProperties.AutomationId="PasteButton"/>
                             <Button x:Name="PasteOptionsButton" Content="▼" Click="PasteOptions_Click" Padding="6,5" MinWidth="28" AutomationProperties.AutomationId="PasteOptionsButton"/>

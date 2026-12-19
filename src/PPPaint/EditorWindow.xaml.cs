@@ -121,6 +121,7 @@ public sealed partial class EditorWindow : Window
         UndoButton.IsEnabled = _document.CanUndo; RedoButton.IsEnabled = _document.CanRedo;
         CropButton.IsEnabled = CropArea is not null; DeleteButton.IsEnabled = _selectedIds.Count > 0 || _region is not null;
         CutButton.IsEnabled = _selectedIds.Count > 0 || _region is not null;
+        CopyRegionMenuItem.IsEnabled = _region is not null && CropArea is not null;
         UpdatePasteButtons();
         OrderButton.IsEnabled = _selectedIds.Count > 0;
         MergeSelectionMenuItem.IsEnabled = _selectedIds.Count > 0;
