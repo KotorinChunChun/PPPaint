@@ -28,7 +28,7 @@ public sealed partial class EditorWindow
             await Win2DImageCodec.SaveAsync(target, encoded, DocumentFileFormat.Png);
         DocumentFileFormats.ValidateInputSize((long)encoded.Size);
         using var png = await Win2DImageCodec.LoadAsync(PaintCanvas, encoded);
-        var preview = new SharePreviewPane(PaintCanvas, png, state);
+        using var preview = new SharePreviewPane(png, state, Root.XamlRoot);
         var result = await ShowDialogAsync(new()
         {
             Title = $"共有用PNG（{state.Frame.Width} × {state.Frame.Height} px）",

@@ -11,65 +11,67 @@ using PPPaint.Imaging;
 
 namespace PPPaint;
 
-internal sealed class SharePreviewPane
+internal sealed class SharePreviewPane : IDisposable
 {
     public StackPanel View { get; } = new() { Spacing = 6, Width = 450 };
 
-    public SharePreviewPane(ICanvasResourceCreatorWithDpi creator, CanvasBitmap png, ScreenshotState state)
+    private readonly Image _image = new() { Width = 450, Height = 310, Stretch = Stretch.Fill };
+    private readonly XamlRoot _root;
+    private readonly Action _redraw;
+
+    public void Dispose()
     {
+        _root.Changed -= RootChanged;
+        _image.Source = null;
+    }
+
+    private void RootChanged(XamlRoot sender, XamlRootChangedEventArgs args) => _redraw();
+
+    public SharePreviewPane(CanvasBitmap png, ScreenshotState state, XamlRoot root)
+    {
+        _root = root;
         var targets = SharePreviewViewport.Targets(state).ToArray();
         int index = -1;
-        var image = new Image { Stretch = Stretch.None, UseLayoutRounding = true };
-        var host = new CursorHost { Content = image, Height = 310, IsTabStop = true,
-            HorizontalContentAlignment = HorizontalAlignment.Center,
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+        var host = new ContentControl
+        {
+            Width = 450, Height = 310, Content = _image, IsTabStop = true,
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent)
+        };
+        AutomationProperties.SetAutomationId(host, "SharePreviewCanvas");
         var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         View.Children.Add(host);
         View.Children.Add(tools);
         AutomationProperties.SetName(host, "共有用PNGの合成プレビュー");
         ToolTipService.SetToolTip(host, "ホイールで拡大・縮小、ドラッグまたは方向キーで移動");
 
-        SharePreviewViewport? view = null;
-        CanvasImageSource? surface = null;
-        float dpiScale = 1;
+        // ContentDialogは表示の途中でコンテンツをポップアップに移す。
+        // 描画面はその間も保持し、ダイアログを閉じたときにだけ解放する。
+        float dpiScale = (float)root.RasterizationScale;
+        Vector2 ViewPixels() => new(MathF.Round((float)host.Width * dpiScale), MathF.Round((float)host.Height * dpiScale));
+        var view = new SharePreviewViewport(new(state.Frame.Width, state.Frame.Height), ViewPixels());
         uint? pointer = null;
         Vector2 press = default, start = default;
+        CanvasImageSource Surface() => new(png, (float)host.Width, (float)host.Height, 96 * dpiScale);
+        var surface = Surface();
+        _image.Source = surface;
         void Draw()
         {
-            if (view is null || surface is null) return;
-            using var ds = surface.CreateDrawingSession(Microsoft.UI.Colors.Transparent);
-            SharePreviewDrawing.Draw(ds, png, view);
+            using (var ds = surface.CreateDrawingSession(Microsoft.UI.Colors.Transparent))
+                SharePreviewDrawing.Draw(ds, png, view);
             AutomationProperties.SetItemStatus(host, $"表示倍率 {view.Scale:P0}");
         }
-
-        void Resize()
+        _redraw = () =>
         {
-            if (host.ActualWidth < 1 || host.ActualHeight < 1) return;
-            dpiScale = creator.Dpi / 96;
-            var pixels = new Vector2(MathF.Round((float)host.ActualWidth * dpiScale), MathF.Round((float)host.ActualHeight * dpiScale));
-            view = new(new(state.Frame.Width, state.Frame.Height), pixels);
-            image.Source = surface = new CanvasImageSource(creator, pixels.X / dpiScale, pixels.Y / dpiScale);
+            if ((float)root.RasterizationScale == dpiScale) return;
+            dpiScale = (float)root.RasterizationScale;
+            view = new(new(state.Frame.Width, state.Frame.Height), ViewPixels());
             if (index >= 0) view.Focus(targets[index]);
+            surface = Surface();
+            _image.Source = surface;
             Draw();
-        }
-        host.SizeChanged += (_, _) => Resize();
-        void OnRootChanged(XamlRoot root, XamlRootChangedEventArgs args)
-        {
-            if (dpiScale != creator.Dpi / 96) Resize();
-        }
-        XamlRoot? root = null;
-        host.Loaded += (_, _) =>
-        {
-            root = host.XamlRoot;
-            root.Changed += OnRootChanged;
-            if (surface is null) Resize();
         };
-        host.Unloaded += (_, _) =>
-        {
-            if (root is not null) root.Changed -= OnRootChanged;
-            image.Source = null;
-            surface = null;
-        };
+        Draw();
+        _root.Changed += RootChanged;
 
         Button Command(string label, string name, Action action)
         {
@@ -80,17 +82,17 @@ internal sealed class SharePreviewPane
             tools.Children.Add(button);
             return button;
         }
-        Command("全体", "全体を表示", () => view?.Fit());
-        Command("原寸", "原寸で表示", () => view?.Zoom(1, view.Center));
-        Command("−", "縮小", () => view?.Zoom(view.Scale / 2, view.Center));
-        Command("＋", "拡大", () => view?.Zoom(view.Scale * 2, view.Center));
+        Command("全体", "全体を表示", () => view.Fit());
+        Command("原寸", "原寸で表示", () => view.Zoom(1, view.Center));
+        Command("−", "縮小", () => view.Zoom(view.Scale / 2, view.Center));
+        Command("＋", "拡大", () => view.Zoom(view.Scale * 2, view.Center));
         if (targets.Length > 0)
         {
             Button? next = null;
             next = Command("次の目隠し", "次の目隠しを原寸で表示", () =>
             {
                 index = (index + 1) % targets.Length;
-                view?.Focus(targets[index]);
+                view.Focus(targets[index]);
                 next!.Content = $"次の目隠し {index + 1}/{targets.Length}";
                 AutomationProperties.SetItemStatus(next, $"{targets.Length}件中{index + 1}件目");
             });
@@ -103,14 +105,14 @@ internal sealed class SharePreviewPane
         }
         host.PointerWheelChanged += (_, e) =>
         {
-            if (view is null || pointer is not null) return;
+            if (pointer is not null) return;
             var delta = e.GetCurrentPoint(host).Properties.MouseWheelDelta;
             view.Zoom(view.Scale * (delta > 0 ? 2 : .5f), Position(e));
             Draw(); e.Handled = true;
         };
         host.PointerPressed += (_, e) =>
         {
-            if (view is null || pointer is not null || !e.GetCurrentPoint(host).Properties.IsLeftButtonPressed || !host.CapturePointer(e.Pointer)) return;
+            if (pointer is not null || !e.GetCurrentPoint(host).Properties.IsLeftButtonPressed || !host.CapturePointer(e.Pointer)) return;
             pointer = e.Pointer.PointerId;
             press = Position(e); start = view.Origin;
             host.Focus(FocusState.Pointer); e.Handled = true;
@@ -118,7 +120,7 @@ internal sealed class SharePreviewPane
         host.PointerMoved += (_, e) =>
         {
             if (pointer != e.Pointer.PointerId) return;
-            view?.MoveTo(start + Position(e) - press);
+            view.MoveTo(start + Position(e) - press);
             Draw(); e.Handled = true;
         };
         host.PointerReleased += (_, e) =>
@@ -130,11 +132,11 @@ internal sealed class SharePreviewPane
         host.PointerCaptureLost += (_, e) =>
         {
             if (pointer != e.Pointer.PointerId) return;
-            pointer = null; view?.MoveTo(start); Draw();
+            pointer = null; view.MoveTo(start); Draw();
         };
         host.KeyDown += (_, e) =>
         {
-            if (view is null) return;
+
             var step = e.Key switch
             {
                 Windows.System.VirtualKey.Left => Vector2.UnitX,

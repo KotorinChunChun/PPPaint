@@ -71,7 +71,15 @@ try {
     if($receipt.SourceHash -ne (Get-EditorSourceHash $root)){throw 'Source changed during publish'}
     Write-EditorJson ([ordered]@{Version=$version;SourceCommit=$commit;SourceHash=$receipt.SourceHash;ProductVersion=$product;ExeHash=(Get-FileHash (Join-Path $output PPPaint.exe)).Hash;RuntimeFrameworkVersion=$runtimeVersion;CoreClrFileVersion=$coreClrVersion;CreatedAt=(Get-Date -Format o)}) (Join-Path $output build-receipt.json)
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    [IO.Compression.ZipFile]::CreateFromDirectory($output,$archive,[IO.Compression.CompressionLevel]::Optimal,$false)
+    # インストーラーと同じく、開発環境のパスを含み得るデバッグシンボルを配布しない。
+    $package = [IO.Compression.ZipFile]::Open($archive, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($file in (Get-ChildItem -LiteralPath $output -File -Recurse -Force)) {
+            if ($file.Extension -eq '.pdb') { continue }
+            $entry = [IO.Path]::GetRelativePath($output, $file.FullName).Replace('\', '/')
+            $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($package, $file.FullName, $entry, [IO.Compression.CompressionLevel]::Optimal)
+        }
+    } finally { $package.Dispose() }
     $hash=(Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash
     [IO.File]::WriteAllText($archive+'.sha256',($hash+'  '+[IO.Path]::GetFileName($archive)+"`n"),[Text.UTF8Encoding]::new($false))
     Write-EditorJson ([ordered]@{Status='passed';Version=$version;SourceCommit=$commit;SourceHash=$receipt.SourceHash;OutputDirectory=$output;Archive=$archive;ArchiveHash=$hash;CreatedAt=(Get-Date -Format o)}) ($archive+'.json')
